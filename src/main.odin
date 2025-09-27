@@ -6,104 +6,93 @@ import "core:time"
 import UI "ui"
 import rl "vendor:raylib"
 
+NODE_COUNT :: 20
 
 main :: proc() {
-	// width := rl.GetScreenWidth()
-	// height := rl.GetScreenHeight()
+	width: i32 = 800
+	height: i32 = 600
 
-	// rl.InitWindow(width, height, "Skz - bmp font generator")
-	// defer rl.CloseWindow()
+	rl.InitWindow(width, height, "Skz - bmp font generator")
+	defer rl.CloseWindow()
 
-	// rl.SetWindowState({rl.ConfigFlag.WINDOW_RESIZABLE})
+	rl.SetWindowState({rl.ConfigFlag.WINDOW_RESIZABLE})
 
-	// isRunning := true
+	isRunning := true
 
-	ui := UI.create_ui()
+	ui := UI.create_ui(UI.SizeFixed{value = 800}, UI.SizeFixed{value = 600})
+	UI.add_random_nodes(&ui, NODE_COUNT)
 
-	start: time.Time
-	end: time.Time
-
-	fmt.println("Child count test")
-
-	start = time.now()
-	elem_0 := UI.add_element(&ui, &UI.ROOT, "elem_0")
-	end = time.now()
-	fmt.println("Duration:", time.diff(start, end))
 	UI.ui_print(&ui)
-	fmt.println("---")
 
-	start = time.now()
-	elem_1 := UI.add_element(&ui, &elem_0, "elem_1")
-	end = time.now()
-	fmt.println("Duration:", time.diff(start, end))
-	UI.ui_print(&ui)
-	fmt.println("---")
+	start := time.now()
+	treeData := UI.compute_as_tree(&ui)
+	dur := time.diff(start, time.now())
+	fmt.println("compute duration:", dur)
 
-	start = time.now()
-	elem_2 := UI.add_element(&ui, &UI.ROOT, "elem_2")
-	end = time.now()
-	fmt.println("Duration:", time.diff(start, end))
-	UI.ui_print(&ui)
-	fmt.println("---")
-
-	start = time.now()
-	elem_3 := UI.add_element(&ui, &elem_2, "elem_3")
-	end = time.now()
-	fmt.println("Duration:", time.diff(start, end))
-	UI.ui_print(&ui)
-	fmt.println("---")
-
-	start = time.now()
-	elem_4 := UI.add_element(&ui, &elem_0, "elem_4")
-	end = time.now()
-	fmt.println("Duration:", time.diff(start, end))
-	UI.ui_print(&ui)
-	fmt.println("---")
-
-	fmt.println("Index elem 4:", UI.get_index(&ui, &elem_0))
-
-	//loop
-	// for isRunning && !rl.WindowShouldClose() {
-	// 	input(&isRunning)
-	// 	update()
-	// 	render(&settings)
-	// }
-}
-
-input :: proc(isRunning: ^bool) {
-	if rl.IsKeyReleased(rl.KeyboardKey.ESCAPE) {
-		isRunning^ = false
+	for isRunning && !rl.WindowShouldClose() {
+		input(&isRunning, &ui, &treeData)
+		update(&ui)
+		render(&ui, treeData)
 	}
 }
 
-update :: proc() {
+input :: proc(isRunning: ^bool, ui: ^UI.Ui, treeData: ^UI.TreeData) {
+	if rl.IsKeyReleased(rl.KeyboardKey.ESCAPE) {
+		isRunning^ = false
+	} else if rl.IsKeyPressed(rl.KeyboardKey.Q) {
+		ui := UI.create_ui(UI.SizeFixed{value = 800}, UI.SizeFixed{value = 600})
+		UI.add_random_nodes(&ui, NODE_COUNT)
+
+		start := time.now()
+		treeData^ = UI.compute_as_tree(&ui)
+		dur := time.diff(start, time.now())
+		fmt.println("compute duration:", dur)
+	}
+}
+
+update :: proc(ui: ^UI.Ui) {
 
 }
 
-render :: proc(settings: ^Settings) {
+render :: proc(ui: ^UI.Ui, treeData: UI.TreeData) {
 	rl.BeginDrawing()
 	rl.ClearBackground(rl.RAYWHITE)
 
-	paddingPerc: f32 = 0.02
-	xPadding := i32(f32(rl.GetScreenWidth()) * paddingPerc)
-	yPadding := i32(f32(rl.GetScreenHeight()) * paddingPerc)
+	rect: rl.Rectangle = {0, 0, UI.NODE_SIZE, UI.NODE_SIZE}
+	parentRect: rl.Rectangle = {0, 0, UI.NODE_SIZE, UI.NODE_SIZE}
+	buf: [32]u8
+	for i in 0 ..< ui.length {
+		rect.x = f32(treeData.x[i])
+		rect.y = f32(treeData.nodeDepth[i] * (UI.NODE_SIZE + UI.NODE_PADDING) + 100)
+		rl.DrawRectangleRounded(rect, 0.1, 8, rl.GRAY)
+		rl.DrawText(
+			UI.to_cstring(buf[:], ui.attributes.name[i]),
+			i32(rect.x + 10),
+			i32(rect.y + 10),
+			12,
+			rl.WHITE,
+		)
 
-	x, y: i32
-	for row in 0 ..< settings.data.rows {
-		for col in 0 ..< settings.data.columns {
-			x = xPadding + i32(col * settings.data.cellSizeX)
-			y = yPadding + i32(row * settings.data.cellSizeY)
-			rl.DrawRectangleLines(
-				x,
-				y,
-				i32(settings.data.cellSizeX),
-				i32(settings.data.cellSizeY),
-				rl.BLACK,
+		//draw line to parent
+		parentIndex := treeData.parent[i]
+		if parentIndex >= 0 {
+			parentRect.x = f32(treeData.x[parentIndex])
+			parentRect.y = f32(
+				treeData.nodeDepth[parentIndex] * (UI.NODE_SIZE + UI.NODE_PADDING) + 100,
+			)
+			rl.DrawLine(
+				i32(parentRect.x + parentRect.width / 2),
+				i32(parentRect.y + parentRect.height),
+				i32(rect.x + rect.width / 2),
+				i32(rect.y),
+				rl.GRAY,
 			)
 		}
 	}
 
-	settings_render(settings, rl.GetScreenWidth() / 2, yPadding)
-
 	rl.EndDrawing()
+}
+
+visualize_as_tree :: proc() {
+
 }
